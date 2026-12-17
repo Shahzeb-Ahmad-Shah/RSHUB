@@ -18,8 +18,9 @@ npx playwright install --with-deps
 
 ## Environments
 
-All environment URLs and role accounts are configured in
-[`tests/config/environments.ts`](tests/config/environments.ts).
+Environment URLs are configured in
+[`tests/config/environments.ts`](tests/config/environments.ts). Credentials
+are read from environment variables and must not be committed.
 
 | Environment | `TEST_ENV` | Default URL |
 | --- | --- | --- |
@@ -31,6 +32,18 @@ Run the complete suite against the test environment:
 ```bash
 npx playwright test
 ```
+
+Set these variables before running locally. The six account email variables
+and password must be supplied for the selected environment:
+
+| Environment | Variables |
+| --- | --- |
+| Test (default) | `TEST_PASSWORD`, `TEST_ENGINEER_EMAIL`, `TEST_DISTRIBUTOR_EMAIL`, `TEST_CONTRACTOR_EMAIL`, `TEST_OPERATOR_EMAIL`, `TEST_SUPPORTER_EMAIL`, `TEST_SALESPERSON_EMAIL` |
+| Development | `DEV_PASSWORD`, `DEV_ENGINEER_EMAIL`, `DEV_DISTRIBUTOR_EMAIL`, `DEV_CONTRACTOR_EMAIL`, `DEV_OPERATOR_EMAIL`, `DEV_SUPPORTER_EMAIL`, `DEV_SALESPERSON_EMAIL` |
+
+In PowerShell, set them for the current terminal session with
+`$env:TEST_PASSWORD = "..."` (and similarly for each account variable).
+Avoid putting actual credentials into scripts or checked-in files.
 
 Run the complete suite against the development environment:
 
@@ -252,10 +265,10 @@ Page-level retry helpers provide additional protection for known UI races; they 
 ## GitHub Actions
 
 The workflow runs the test suite on every push to any branch and on pull
-requests targeting any branch. To enable it, push this project to a GitHub
-repository with Actions enabled (the default for most repositories). GitHub
-will detect `.github/workflows/playwright.yml` and start the workflow
-automatically.
+requests targeting any branch. Configure the seven `TEST_*` values above as
+GitHub Actions repository secrets under **Settings → Secrets and variables →
+Actions**. Without these secrets, the workflow starts but authentication
+setup fails with a missing-variable error.
 
 Typical first push from a local repository:
 
@@ -294,7 +307,7 @@ The CI environment uses the default `test` environment unless the workflow or en
 
 ### Authentication fails
 
-- Check the account values and password in [`tests/config/environments.ts`](tests/config/environments.ts).
+- Check that all credential environment variables for the selected environment are set.
 - Remove stale generated state with `Remove-Item -Recurse -Force playwright/.auth` on Windows or `rm -rf playwright/.auth` on macOS/Linux.
 - Run the relevant setup project first, for example:
 

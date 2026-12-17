@@ -6,6 +6,15 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    env:
+      TEST_ENV: test
+      TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+      TEST_ENGINEER_EMAIL: ${{ secrets.TEST_ENGINEER_EMAIL }}
+      TEST_DISTRIBUTOR_EMAIL: ${{ secrets.TEST_DISTRIBUTOR_EMAIL }}
+      TEST_CONTRACTOR_EMAIL: ${{ secrets.TEST_CONTRACTOR_EMAIL }}
+      TEST_OPERATOR_EMAIL: ${{ secrets.TEST_OPERATOR_EMAIL }}
+      TEST_SUPPORTER_EMAIL: ${{ secrets.TEST_SUPPORTER_EMAIL }}
+      TEST_SALESPERSON_EMAIL: ${{ secrets.TEST_SALESPERSON_EMAIL }}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4

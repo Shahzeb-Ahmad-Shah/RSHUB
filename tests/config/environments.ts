@@ -1,6 +1,6 @@
 /**
- * Single source of truth for "which environment am I testing against" —
- * the base URL plus every role's login email, one object per environment.
+ * Environment URLs are safe to keep in source. Login credentials are read
+ * from environment variables so they are not committed with the test suite.
  *
  * Switch environments with ONE argument, no other file needs touching:
  *
@@ -9,9 +9,8 @@
  *
  * playwright.config.ts reads `currentEnv.baseURL` for `use.baseURL`, and
  * every role's auth.setup.ts reads `currentEnv.users.<role>` +
- * `currentEnv.password` instead of a hardcoded email/password pair — so
- * one TEST_ENV value moves the URL and all six logins together and they
- * can never drift out of sync with each other.
+ * `currentEnv.password`. Set TEST_* or DEV_* credentials for the selected
+ * environment; GitHub Actions reads the TEST_* values from repository secrets.
  *
  * All page objects must navigate with relative paths (e.g. `page.goto('/')`
  * or the default no-arg `page.goto(this.URL)`), never a hardcoded absolute
@@ -33,35 +32,18 @@ export type Role =
 
 export interface EnvConfig {
   baseURL: string;
-  /** Same password for every role, in every environment (as provided). */
   password: string;
   users: Record<Role, string>;
 }
 
-const ENVIRONMENTS: Record<EnvName, EnvConfig> = {
+const ENVIRONMENTS: Record<EnvName, { baseURL: string; variablePrefix: string }> = {
   test: {
     baseURL: 'https://testrshub.forcetechnology.com/',
-    password: 'Lyngby2024',
-    users: {
-      engineer: 'ft.engineer_test@teo-intl.com',
-      distributor: 'ft.distributor_test@teo-intl.com',
-      contractor: 'ft.contractor_test@teo-intl.com',
-      operator: 'ft.operator_test@teo-intl.com',
-      supporter: 'ft.supporter_test@teo-intl.com',
-      salesperson: 'ft.salesperson_test@teo-intl.com',
-    },
+    variablePrefix: 'TEST',
   },
   dev: {
     baseURL: 'https://devrshub.forcetechnology.com/',
-    password: 'Lyngby2024',
-    users: {
-      engineer: 'ft.engineer@teo-intl.com',
-      distributor: 'ft.distributor@teo-intl.com',
-      contractor: 'ft.contractor@teo-intl.com',
-      operator: 'ft.operator@teo-intl.com',
-      supporter: 'ft.supporter@teo-intl.com',
-      salesperson: 'ft.salesperson@teo-intl.com',
-    },
+    variablePrefix: 'DEV',
   },
 };
 
@@ -69,14 +51,40 @@ declare const process: {
   env: Record<string, string | undefined>;
 };
 
-const requestedEnv = (process.env.TEST_ENV ?? 'test').trim().toLowerCase() as EnvName;
+function isEnvName(value: string): value is EnvName {
+  return value === 'test' || value === 'dev';
+}
 
-if (!(requestedEnv in ENVIRONMENTS)) {
+function requiredVariable(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Missing required environment variable ${name}.`);
+  }
+  return value;
+}
+
+const requestedEnv = (process.env.TEST_ENV ?? 'test').trim().toLowerCase();
+
+if (!isEnvName(requestedEnv)) {
   const valid = Object.keys(ENVIRONMENTS).join(', ');
   throw new Error(
     `Unknown TEST_ENV "${process.env.TEST_ENV}". Valid values: ${valid}.`
   );
 }
 
-export const currentEnvName: EnvName = requestedEnv;
-export const currentEnv: EnvConfig = ENVIRONMENTS[requestedEnv];
+const selectedEnv = ENVIRONMENTS[requestedEnv];
+const variablePrefix = selectedEnv.variablePrefix;
+
+export const currentEnvName = requestedEnv;
+export const currentEnv: EnvConfig = {
+  baseURL: selectedEnv.baseURL,
+  password: requiredVariable(`${variablePrefix}_PASSWORD`),
+  users: {
+    engineer: requiredVariable(`${variablePrefix}_ENGINEER_EMAIL`),
+    distributor: requiredVariable(`${variablePrefix}_DISTRIBUTOR_EMAIL`),
+    contractor: requiredVariable(`${variablePrefix}_CONTRACTOR_EMAIL`),
+    operator: requiredVariable(`${variablePrefix}_OPERATOR_EMAIL`),
+    supporter: requiredVariable(`${variablePrefix}_SUPPORTER_EMAIL`),
+    salesperson: requiredVariable(`${variablePrefix}_SALESPERSON_EMAIL`),
+  },
+};
