@@ -1,0 +1,57 @@
+import { test, expect } from '../fixtures/roleTest';
+import { DashboardPage } from '../pages/DashboardPage';
+import { InstrumentsPage } from '../pages/InstrumentsPage';
+import { logComparison, logLoggedInAccount } from '../pages/CompareLog';
+
+const LOGGED_IN_EMAIL = 'ft.operator_test@teo-intl.com';
+const LOGGED_IN_ROLE = 'Operator';
+
+// The dashboard only refreshes its numbers on demand ("Last Updated" +
+// a manual refresh button), so this test reads the dashboard first,
+// refreshes it, and only then navigates to the Instruments page to compare.
+// The comparison is logged (console + HTML report annotation) via
+// logComparison() so the actual dashboard/page values are visible without
+// having to dig through the assertion failure alone.
+//
+// An Operator's dashboard has no Users section and no Organizations
+// section at all (their sidebar has no Users/Organizations nav items),
+// so Instruments is the only comparison possible for this role.
+test.describe('Operator dashboard numbers match their specific pages', () => {
+  test.setTimeout(120_000);
+
+  test('Instruments: dashboard totals match the Instruments page', async ({ sharedPage }) => {
+    logLoggedInAccount(LOGGED_IN_ROLE, LOGGED_IN_EMAIL);
+
+    const dashboard = new DashboardPage(sharedPage);
+    await dashboard.open();
+    await dashboard.refresh();
+
+    const dashboardGrx = await dashboard.getStatValue('Instruments', 'Total GRX');
+    const dashboardLtl = await dashboard.getStatValue('Instruments', 'Total LTL 3500');
+
+    // An Operator's "Instruments" nav item is a direct link rather than an
+    // expandable menu; openViaDirectLink() opens it that way AND waits for
+    // the list call that populates the stat cards, so getStatCount() right
+    // after doesn't catch the 0 placeholder they render with before that
+    // call resolves.
+    const instruments = new InstrumentsPage(sharedPage);
+    await instruments.openViaDirectLink();
+
+    const pageTotal = await instruments.getStatCount('Instruments');
+    logComparison('Instruments - Total (GRX+LTL)', dashboardGrx + dashboardLtl, pageTotal);
+    expect(pageTotal).toBe(dashboardGrx + dashboardLtl);
+
+    await instruments.filterByInstrumentType('RetroSign GRX');
+    const pageGrx = await instruments.getStatCount('Instruments');
+    logComparison('Instruments - GRX', dashboardGrx, pageGrx);
+    expect(pageGrx).toBe(dashboardGrx);
+
+    await instruments.filterByInstrumentType('LTL3500');
+    const pageLtl = await instruments.getStatCount('Instruments');
+    logComparison('Instruments - LTL3500', dashboardLtl, pageLtl);
+    expect(pageLtl).toBe(dashboardLtl);
+
+    // Leave the shared grid back in its default state for the next test.
+    await instruments.filterByInstrumentType('All');
+  });
+});
